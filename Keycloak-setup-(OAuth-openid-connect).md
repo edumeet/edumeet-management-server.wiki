@@ -78,7 +78,7 @@ Under the `Credentials` tab, you may set a password for the user.
 
 ***
 
-Your keycloak instance should now be ready for use.
+Your keycloak instance should now be ready for use. If you used a self-signed certificate in keycloak, make sure you start the edumeet-management-server with `NODE_TLS_REJECT_UNAUTHORIZED=0`.
 
 ***
 
