@@ -69,7 +69,7 @@ Under `Capability config`:
 Under `Login settings`:
 
 - **`Valid redirect URIs`:** enter the management server's callback, exactly and without `*`. Every tenant signs in through this one address.
-  - A management server started locally with the default configuration: `http://localhost:3030/oauth/tenant/callback`
+  - A management server started locally on the default host and port: `http://localhost:3030/oauth/tenant/callback`
   - edumeet-docker: `https://<main-domain>/mgmt/oauth/tenant/callback`
   - Behind a reverse proxy, the callback is `<MGMT_URL>/oauth/tenant/callback`, where `MGMT_URL` is the environment variable of the management server.
 - **`Web origins`:** the origin of the management server, for example `http://localhost:3030`, not `*`.
@@ -103,6 +103,17 @@ Under the `Credentials` tab, set a password for the user. Turn `Temporary` off, 
 
 ## 5. Connect the management server
 
+**Use your own signing key.** The key pair in the repository's `config/default.json` is public, so the management server refuses to start with it. Create a key pair, and write the private key and the allowed host (see below) into `config/local.json`, which overrides `default.json`:
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out config/mgmt-priv.pem
+openssl pkey -in config/mgmt-priv.pem -pubout -out config/mgmt-pub.pem
+jq -n --rawfile key config/mgmt-priv.pem \
+  '{authentication: {secret: $key}, oauthPrivateHosts: ["localhost"]}' > config/local.json
+```
+
+Git ignores these files under `config/`; keep them private. A room server that works with this management server needs the public key in its `managementService.jwtPublicKeys` (`jq -Rs . config/mgmt-pub.pem` prints it as a JSON string). edumeet-docker's `utils/run-me-first.sh` creates the key pair for you.
+
 **Trust the certificate.** The management server verifies the TLS certificate of the identity provider. Start it with the certificate of your local Keycloak:
 
 ```bash
@@ -111,15 +122,7 @@ NODE_EXTRA_CA_CERTS=/path/to/kc-cert.pem yarn dev
 
 Don't switch verification off with `NODE_TLS_REJECT_UNAUTHORIZED=0`. In edumeet-docker, put the certificate in `certs/extra-ca/`; see its [certificate guide](https://github.com/edumeet/edumeet-docker/blob/main/docs/certificates.md).
 
-**Allow the local host.** The management server refuses identity-provider addresses on private or local networks, `localhost` included, and accepts `http://` only for allowed hosts. For a local Keycloak, add its host name to the management server's configuration (for example `config/local.json`), as it appears in the URLs:
-
-```json
-{
-	"oauthPrivateHosts": [ "localhost" ]
-}
-```
-
-Only list hosts you trust.
+**Allow the local host.** The management server refuses identity-provider addresses on private or local networks, `localhost` included, and accepts `http://` only for allowed hosts. For a local Keycloak, its host name, as it appears in the URLs, has to be in `oauthPrivateHosts`; the `config/local.json` above already lists `localhost`. Only list hosts you trust.
 
 **Configure the tenant.** The management UI is part of [edumeet-client](https://github.com/edumeet/edumeet-client), at `/mgmt-admin`. Only a super admin can set the addresses of a tenant's identity provider.
 
